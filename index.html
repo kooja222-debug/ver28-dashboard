@@ -432,20 +432,39 @@ function logoutLock() {
   document.getElementById('lockOverlay').style.display = 'flex';
 }
 
+const RAW_DATA_URL = 'https://raw.githubusercontent.com/kooja222-debug/ver28-dashboard/main/data.enc.json';
+
 async function loadData(force=false) {
   if (!CURRENT_PW) {
     document.getElementById('lockOverlay').style.display = 'flex';
     return;
   }
+  const refBtn = document.querySelector('header button.primary');
+  if (refBtn && force) { refBtn.disabled = true; refBtn.textContent = '갱신 중...'; }
   try {
-    const res = await fetch('./data.enc.json?t=' + Date.now(), {cache: 'no-store'});
+    const ts = Date.now();
+    let res = null;
+    if (RAW_DATA_URL && RAW_DATA_URL.startsWith('https://')) {
+      try {
+        const r1 = await fetch(RAW_DATA_URL + '?t=' + ts, {cache: 'no-store'});
+        if (r1.ok) res = r1;
+      } catch (_) {}
+    }
+    if (!res) {
+      res = await fetch('./data.enc.json?t=' + ts, {cache: 'no-store'});
+    }
     if (!res.ok) throw new Error('데이터 파일 로딩 실패 (' + res.status + ')');
     const bundle = await res.json();
     DATA = await decryptBundle(bundle, CURRENT_PW);
     document.getElementById('lockOverlay').style.display = 'none';
     document.getElementById('lockErr').textContent = '';
     renderAll();
+    if (refBtn && force) {
+      refBtn.textContent = '갱신 완료 ✓';
+      setTimeout(() => { refBtn.textContent = '지금 새로고침'; refBtn.disabled = false; }, 1200);
+    }
   } catch (e) {
+    if (refBtn && force) { refBtn.textContent = '지금 새로고침'; refBtn.disabled = false; }
     document.getElementById('lockOverlay').style.display = 'flex';
     document.getElementById('lockErr').textContent = e.message || String(e);
   }
