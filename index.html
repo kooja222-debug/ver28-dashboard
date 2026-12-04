@@ -1,0 +1,785 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#0b1120">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Ver.27 봇">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./icon-192.png">
+<link rel="icon" type="image/png" href="./icon-192.png">
+<title>OKX Ver.27 4엔진 영구 투자현황 대시보드</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --card: #111a2e;
+    --card2: #16223b;
+    --border: #1f2f4d;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --green: #10b981;
+    --green-bg: rgba(16, 185, 129, 0.14);
+    --red: #f43f5e;
+    --red-bg: rgba(244, 63, 94, 0.14);
+    --blue: #38bdf8;
+    --purple: #a78bfa;
+    --amber: #fbbf24;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Malgun Gothic", "Segoe UI", Roboto, sans-serif;
+    line-height: 1.5;
+    padding: 20px;
+  }
+  .wrap { max-width: 1420px; margin: 0 auto; }
+  header {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 12px; margin-bottom: 18px; padding-bottom: 14px; border-bottom: 1px solid var(--border);
+  }
+  .title-box h1 { font-size: 21px; font-weight: 800; letter-spacing: -0.3px; }
+  .title-box .sub { font-size: 12px; color: var(--muted); margin-top: 3px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 6px; padding: 6px 11px;
+    border-radius: 999px; font-size: 12px; background: var(--card); border: 1px solid var(--border);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.warn { background: var(--amber); }
+  button, input, select {
+    background: var(--card2); color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 6px 11px; font-size: 12px; outline: none;
+  }
+  button { cursor: pointer; font-weight: 600; transition: 0.15s; }
+  button:hover { border-color: var(--blue); }
+  button.primary { background: #1d4ed8; border-color: #2563eb; }
+  button.primary:hover { background: #2563eb; }
+
+  .kpi-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+    gap: 12px; margin-bottom: 18px;
+  }
+  .kpi {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 15px 16px;
+  }
+  .kpi .lbl { font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; }
+  .kpi .val { font-size: 24px; font-weight: 800; margin-top: 6px; font-variant-numeric: tabular-nums; }
+  .kpi .meta { font-size: 12px; color: var(--muted); margin-top: 4px; }
+  .pos { color: var(--green); }
+  .neg { color: var(--red); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 12px;
+    padding: 16px; margin-bottom: 16px;
+  }
+  .card-head {
+    display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center;
+    gap: 10px; margin-bottom: 14px;
+  }
+  .card-title { font-size: 15px; font-weight: 700; }
+  .tabs { display: flex; gap: 6px; }
+  .tab {
+    padding: 6px 14px; border-radius: 8px; font-size: 12px; font-weight: 700;
+    background: var(--bg); border: 1px solid var(--border); color: var(--muted); cursor: pointer;
+  }
+  .tab.active { background: #1e3a8a; border-color: #3b82f6; color: #fff; }
+
+  .grid-2 { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; }
+  @media (max-width: 1024px) { .grid-2 { grid-template-columns: 1fr; } }
+
+  .chart-box { width: 100%; height: 270px; position: relative; }
+  canvas { width: 100%; height: 100%; display: block; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+  th, td { padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: right; white-space: nowrap; }
+  th { color: var(--muted); font-weight: 600; background: rgba(15,23,42,0.55); position: sticky; top: 0; }
+  th:first-child, td:first-child, th.left, td.left { text-align: left; }
+  tr:hover td { background: rgba(56, 189, 248, 0.05); }
+  .table-wrap { max-height: 360px; overflow: auto; border-radius: 8px; border: 1px solid var(--border); }
+
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
+  }
+  .b-long { background: var(--green-bg); color: var(--green); }
+  .b-short { background: var(--red-bg); color: var(--red); }
+  .b-eng { background: rgba(56, 189, 248, 0.14); color: var(--blue); }
+
+  .cal-head { display: flex; align-items: center; gap: 8px; }
+  .cal-grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; margin-top: 10px; }
+  .cal-dow { text-align: center; font-size: 11px; color: var(--muted); padding-bottom: 4px; }
+  .cal-cell {
+    min-height: 58px; border-radius: 8px; padding: 6px; border: 1px solid var(--border);
+    background: #0f172a; display: flex; flex-direction: column; justify-content: space-between;
+  }
+  .cal-cell.empty { background: transparent; border-color: transparent; }
+  .cal-cell.win { background: rgba(16, 185, 129, 0.16); border-color: rgba(16, 185, 129, 0.45); }
+  .cal-cell.loss { background: rgba(244, 63, 94, 0.16); border-color: rgba(244, 63, 94, 0.45); }
+  .cal-day { font-size: 11px; color: var(--muted); }
+  .cal-pnl { font-size: 12px; font-weight: 800; text-align: right; }
+  .cal-cnt { font-size: 10px; color: var(--muted); text-align: right; }
+
+  .eng-bar-bg { width: 100%; height: 8px; background: #0f172a; border-radius: 999px; overflow: hidden; margin-top: 6px; }
+  .eng-bar-fill { height: 100%; border-radius: 999px; }
+
+  .report-box {
+    background: #0f172a; border: 1px solid var(--border); border-radius: 8px;
+    padding: 14px; max-height: 280px; overflow: auto; font-size: 12.5px; white-space: pre-wrap; color: #cbd5e1;
+  }
+  .empty-msg { text-align: center; padding: 34px 12px; color: var(--muted); font-size: 13px; }
+
+  #lockOverlay {
+    position: fixed; inset: 0; background: rgba(7, 11, 22, 0.96); z-index: 9999;
+    display: flex; align-items: center; justify-content: center; padding: 20px;
+  }
+  .lock-card {
+    width: 100%; max-width: 360px; background: var(--card); border: 1px solid var(--border);
+    border-radius: 16px; padding: 26px 22px; text-align: center; box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+  }
+  .lock-card h2 { font-size: 18px; margin-bottom: 8px; }
+  .lock-card p { font-size: 12.5px; color: var(--muted); margin-bottom: 18px; }
+  .lock-card input[type="password"] {
+    width: 100%; padding: 11px 12px; font-size: 14px; border-radius: 10px; margin-bottom: 10px;
+  }
+  .lock-card button { width: 100%; padding: 11px; font-size: 14px; border-radius: 10px; }
+  #lockErr { color: var(--red); font-size: 12px; margin-top: 10px; min-height: 18px; }
+
+  #installAppBtn { display: none; background: #059669; border-color: #10b981; }
+  .mobile-nav { display: none; }
+  @media (max-width: 768px) {
+    body { padding: 12px 12px calc(78px + env(safe-area-inset-bottom)); }
+    header { margin-bottom: 12px; padding-bottom: 10px; }
+    .title-box h1 { font-size: 17px; }
+    .kpi-grid { grid-template-columns: repeat(2, 1fr); gap: 8px; }
+    .kpi { padding: 12px; }
+    .kpi .val { font-size: 19px; }
+    .card { padding: 13px; margin-bottom: 12px; }
+    .chart-box { height: 215px; }
+    .m-sec { display: none; }
+    .m-sec.m-active { display: block; }
+    .m-sec.m-active.kpi-grid { display: grid; }
+    .m-sec.m-active.grid-2 { display: grid; }
+    .mobile-nav {
+      display: grid; grid-template-columns: repeat(4, 1fr);
+      position: fixed; left: 0; right: 0; bottom: 0; z-index: 900;
+      background: rgba(11, 17, 32, 0.96); backdrop-filter: blur(12px);
+      border-top: 1px solid var(--border);
+      padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+    }
+    .m-nav-btn {
+      background: transparent; border: none; color: var(--muted);
+      display: flex; flex-direction: column; align-items: center; gap: 2px;
+      font-size: 11px; padding: 6px 2px; border-radius: 8px; font-weight: 600;
+    }
+    .m-nav-btn .ico { font-size: 17px; line-height: 1.1; }
+    .m-nav-btn.active { color: var(--blue); background: rgba(56, 189, 248, 0.12); }
+  }
+</style>
+</head>
+<body>
+<div id="lockOverlay">
+  <div class="lock-card">
+    <h2>🔒 Ver.27 투자현황 잠금</h2>
+    <p>AES-256으로 암호화된 대시보드입니다.<br>설정한 비밀번호를 입력하세요.</p>
+    <input type="password" id="pwInput" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter') unlockDashboard()">
+    <label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:14px;">
+      <input type="checkbox" id="rememberPw" checked> 이 기기에서 비밀번호 기억하기
+    </label>
+    <button class="primary" onclick="unlockDashboard()">잠금 해제</button>
+    <div id="lockErr"></div>
+  </div>
+</div>
+<div class="wrap">
+  <header>
+    <div class="title-box">
+      <h1>OKX Ver.27 4엔진 영구 투자현황 대시보드</h1>
+      <div class="sub" id="subInfo">데이터 불러오는 중...</div>
+    </div>
+    <div class="controls">
+      <div class="pill"><span class="dot" id="okxDot"></span><span id="okxStatus">OKX 확인 중</span></div>
+      <button id="installAppBtn" onclick="triggerInstallApp()">📲 앱 설치</button>
+      <button onclick="logoutLock()">잠금</button>
+      <select id="refreshSel" onchange="setAutoRefresh()">
+        <option value="60" selected>60초 자동갱신</option>
+        <option value="30">30초 자동갱신</option>
+        <option value="300">5분 자동갱신</option>
+        <option value="0">수동 갱신</option>
+      </select>
+      <button class="primary" onclick="loadData(true)">지금 새로고침</button>
+    </div>
+  </header>
+
+  <section class="kpi-grid m-sec m-active" data-mtab="home" id="kpiGrid"></section>
+
+  <!-- 기간별 수익현황 (일별 / 월별 / 연도별) -->
+  <section class="card m-sec" data-mtab="period">
+    <div class="card-head">
+      <div class="card-title">기간별 수익현황 (일별 · 월별 · 연도별)</div>
+      <div class="tabs">
+        <div class="tab active" id="tab-daily" onclick="switchPeriod('daily')">일별 (Daily)</div>
+        <div class="tab" id="tab-monthly" onclick="switchPeriod('monthly')">월별 (Monthly)</div>
+        <div class="tab" id="tab-yearly" onclick="switchPeriod('yearly')">연도별 (Yearly)</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;" id="barChartTitle">기간별 실현손익 ($)</div>
+        <div class="chart-box"><canvas id="barCanvas"></canvas></div>
+      </div>
+      <div>
+        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">누적 자산 추이 ($ USDT)</div>
+        <div class="chart-box"><canvas id="eqCanvas"></canvas></div>
+      </div>
+    </div>
+    <div class="table-wrap" style="margin-top:14px;">
+      <table>
+        <thead>
+          <tr>
+            <th>기간</th>
+            <th>거래수</th>
+            <th>승 / 패</th>
+            <th>승률</th>
+            <th>실현손익 ($)</th>
+            <th>기간 수익률</th>
+            <th>누적 손익 ($)</th>
+            <th>추정 자산 ($)</th>
+            <th>낙폭 (DD)</th>
+            <th>PF</th>
+          </tr>
+        </thead>
+        <tbody id="periodTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 월간 달력 히트맵 + 4엔진 성과 -->
+  <div class="grid-2 m-sec m-active" data-mtab="home">
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">일별 수익 달력 (Calendar Heatmap)</div>
+        <div class="cal-head">
+          <button onclick="shiftMonth(-1)">◀</button>
+          <span id="calMonthLabel" style="font-weight:700;font-size:13px;min-width:74px;text-align:center;"></span>
+          <button onclick="shiftMonth(1)">▶</button>
+        </div>
+      </div>
+      <div class="cal-grid" id="calGrid"></div>
+    </section>
+
+    <section class="card">
+      <div class="card-head">
+        <div class="card-title">4엔진별 성과 분석 (15 / 25 / 25 / 35%)</div>
+      </div>
+      <div id="engineCards" style="display:flex;flex-direction:column;gap:10px;"></div>
+    </section>
+  </div>
+
+  <!-- 실시간 보유 포지션 -->
+  <section class="card m-sec" data-mtab="pos">
+    <div class="card-head">
+      <div class="card-title">현재 보유 포지션 (OKX 실시간 + Ver.27 플랜)</div>
+      <div style="font-size:12px;color:var(--muted);" id="posSummary"></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>종목</th>
+            <th class="left">엔진</th>
+            <th>방향</th>
+            <th>진입가</th>
+            <th>현재가</th>
+            <th>미실현손익</th>
+            <th>서버 SL</th>
+            <th>TP1 / 다음불타기</th>
+            <th>TP2 / 유닛</th>
+            <th>포지션 규모</th>
+          </tr>
+        </thead>
+        <tbody id="posTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- 매매 일지 -->
+  <section class="card m-sec" data-mtab="log">
+    <div class="card-head">
+      <div class="card-title">매매 체결 일지</div>
+      <div class="controls">
+        <select id="engFilter" onchange="renderTrades()">
+          <option value="ALL">전체 엔진</option>
+          <option value="SCALP_1M">SCALP_1M</option>
+          <option value="BB_15M">BB_15M</option>
+          <option value="V25_24H">V25_24H</option>
+          <option value="TURTLE_6H">TURTLE_6H</option>
+        </select>
+        <input type="text" id="symFilter" placeholder="종목 검색 (예: SOL)" oninput="renderTrades()" style="width:140px;">
+        <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;">
+          <input type="checkbox" id="showEntryChk" onchange="renderTrades()"> 진입/불타기 로그 포함
+        </label>
+      </div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>시간 (KST)</th>
+            <th class="left">엔진</th>
+            <th class="left">종목</th>
+            <th>구분</th>
+            <th>진입가</th>
+            <th>청산가</th>
+            <th>실현손익 ($)</th>
+            <th class="left">상세 사유</th>
+          </tr>
+        </thead>
+        <tbody id="tradeTbody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- Gemini AI 일일 복기 -->
+  <section class="card m-sec" data-mtab="log">
+    <div class="card-head">
+      <div class="card-title">Gemini AI 일일 복기 리포트</div>
+    </div>
+    <div class="report-box" id="reportBox">리포트 없음</div>
+  </section>
+</div>
+<nav class="mobile-nav">
+  <button class="m-nav-btn active" id="mnav-home" onclick="switchMobileTab('home')"><span class="ico">📊</span><span>요약</span></button>
+  <button class="m-nav-btn" id="mnav-period" onclick="switchMobileTab('period')"><span class="ico">📅</span><span>기간별</span></button>
+  <button class="m-nav-btn" id="mnav-pos" onclick="switchMobileTab('pos')"><span class="ico">⚡</span><span>포지션</span></button>
+  <button class="m-nav-btn" id="mnav-log" onclick="switchMobileTab('log')"><span class="ico">📝</span><span>일지·AI</span></button>
+</nav>
+<script>
+let DATA = null;
+let PERIOD = 'daily';
+let CAL_YM = new Date().toISOString().slice(0, 7);
+let REFRESH_TIMER = null;
+
+function fmtUsd(v, sign=false) {
+  if (v === null || v === undefined || isNaN(v)) return '-';
+  const s = (sign && v > 0) ? '+' : (v < 0 ? '-' : '');
+  return s + '$' + Math.abs(v).toLocaleString('en-US', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+}
+function fmtPct(v, sign=false) {
+  if (v === null || v === undefined || isNaN(v)) return '-';
+  const s = (sign && v > 0) ? '+' : '';
+  return s + Number(v).toFixed(2) + '%';
+}
+function fmtPx(p) {
+  if (!p || Number(p) === 0) return '-';
+  const a = Math.abs(p);
+  if (a < 0.001) return Number(p).toFixed(6);
+  if (a < 1) return Number(p).toFixed(4);
+  if (a < 100) return Number(p).toFixed(3);
+  return Number(p).toFixed(2);
+}
+function clsNum(v) { return v > 0 ? 'pos' : (v < 0 ? 'neg' : ''); }
+
+let CURRENT_PW = localStorage.getItem('v27_dash_pw') || '';
+
+function b64ToBytes(b64) {
+  const bin = atob(b64);
+  const arr = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
+  return arr;
+}
+
+async function decryptBundle(bundle, password) {
+  const enc = new TextEncoder();
+  const salt = b64ToBytes(bundle.salt);
+  const iv = b64ToBytes(bundle.iv);
+  const ct = b64ToBytes(bundle.ct);
+  const mac = b64ToBytes(bundle.mac);
+
+  const baseKey = await crypto.subtle.importKey('raw', enc.encode(password), 'PBKDF2', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name: 'PBKDF2', salt, iterations: bundle.iter || 100000, hash: 'SHA-256'}, baseKey, 512);
+  const raw = new Uint8Array(bits);
+  const encKey = await crypto.subtle.importKey('raw', raw.slice(0, 32), {name: 'AES-CTR'}, false, ['decrypt']);
+  const macKey = await crypto.subtle.importKey('raw', raw.slice(32, 64), {name: 'HMAC', hash: 'SHA-256'}, false, ['verify']);
+
+  const macInput = new Uint8Array(salt.length + iv.length + ct.length);
+  macInput.set(salt, 0); macInput.set(iv, salt.length); macInput.set(ct, salt.length + iv.length);
+  const ok = await crypto.subtle.verify('HMAC', macKey, mac, macInput);
+  if (!ok) throw new Error('비밀번호가 일치하지 않습니다.');
+
+  const pt = await crypto.subtle.decrypt({name: 'AES-CTR', counter: iv, length: 128}, encKey, ct);
+  return JSON.parse(new TextDecoder().decode(pt));
+}
+
+async function unlockDashboard() {
+  const pw = document.getElementById('pwInput').value;
+  if (!pw) return;
+  CURRENT_PW = pw;
+  if (document.getElementById('rememberPw').checked) {
+    localStorage.setItem('v27_dash_pw', pw);
+  } else {
+    localStorage.removeItem('v27_dash_pw');
+  }
+  await loadData(true);
+}
+
+function logoutLock() {
+  localStorage.removeItem('v27_dash_pw');
+  CURRENT_PW = '';
+  document.getElementById('pwInput').value = '';
+  document.getElementById('lockErr').textContent = '';
+  document.getElementById('lockOverlay').style.display = 'flex';
+}
+
+async function loadData(force=false) {
+  if (!CURRENT_PW) {
+    document.getElementById('lockOverlay').style.display = 'flex';
+    return;
+  }
+  try {
+    const res = await fetch('./data.enc.json?t=' + Date.now(), {cache: 'no-store'});
+    if (!res.ok) throw new Error('데이터 파일 로딩 실패 (' + res.status + ')');
+    const bundle = await res.json();
+    DATA = await decryptBundle(bundle, CURRENT_PW);
+    document.getElementById('lockOverlay').style.display = 'none';
+    document.getElementById('lockErr').textContent = '';
+    renderAll();
+  } catch (e) {
+    document.getElementById('lockOverlay').style.display = 'flex';
+    document.getElementById('lockErr').textContent = e.message || String(e);
+  }
+}
+
+function setAutoRefresh() {
+  if (REFRESH_TIMER) clearInterval(REFRESH_TIMER);
+  const sec = parseInt(document.getElementById('refreshSel').value || '15', 10);
+  if (sec > 0) REFRESH_TIMER = setInterval(() => loadData(false), sec * 1000);
+}
+
+function switchPeriod(p) {
+  PERIOD = p;
+  ['daily', 'monthly', 'yearly'].forEach(k => {
+    document.getElementById('tab-' + k).classList.toggle('active', k === p);
+  });
+  renderPeriod();
+}
+
+function shiftMonth(delta) {
+  const [y, m] = CAL_YM.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  CAL_YM = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  renderCalendar();
+}
+
+function renderAll() {
+  if (!DATA) return;
+  const s = DATA.summary;
+  const okx = DATA.okx;
+
+  document.getElementById('subInfo').textContent =
+    `최종 갱신: ${DATA.server_time} | CSV: ${DATA.files.csv_exists ? '연결됨' : '대기 중'} | 상태JSON: ${DATA.files.state_exists ? '연결됨' : '대기 중'}`;
+
+  const dot = document.getElementById('okxDot');
+  const st = document.getElementById('okxStatus');
+  if (okx.connected) {
+    dot.className = 'dot ok';
+    st.textContent = `OKX 실시간 연동 (${fmtUsd(okx.total_usdt)})`;
+  } else {
+    dot.className = 'dot warn';
+    st.textContent = okx.error || '로컬 CSV 모드';
+  }
+
+  const capIn = document.getElementById('initCapInput');
+  if (capIn && document.activeElement !== capIn) capIn.value = s.initial_capital;
+
+  const kpis = [
+    {lbl: '현재 총자산 (USDT)', val: fmtUsd(s.current_equity), cls: clsNum(s.roi_pct),
+     meta: `초기원금 ${fmtUsd(s.initial_capital)} · 누적 ${fmtPct(s.roi_pct, true)}`},
+    {lbl: '누적 실현손익', val: fmtUsd(s.total_pnl, true), cls: clsNum(s.total_pnl),
+     meta: `총 ${s.total_trades}건 · 평균 ${fmtUsd(s.avg_pnl, true)}`},
+    {lbl: '오늘 / 이번달 / 올해', val: fmtUsd(s.today_pnl, true), cls: clsNum(s.today_pnl),
+     meta: `월 ${fmtUsd(s.month_pnl, true)} · 연 ${fmtUsd(s.year_pnl, true)}`},
+    {lbl: '승률 & 손익비(PF)', val: `${s.win_rate.toFixed(1)}%`, cls: s.win_rate >= 50 ? 'pos' : '',
+     meta: `${s.wins}승 ${s.losses}패 · PF ${s.profit_factor.toFixed(2)}`},
+    {lbl: '최대 낙폭 (MDD)', val: `-${s.max_dd_pct.toFixed(2)}%`, cls: s.max_dd_pct > 25 ? 'neg' : '',
+     meta: `보유 ${DATA.positions.length}건 · 미실현 ${fmtUsd(okx.unrealized_pnl || 0, true)}`},
+  ];
+  document.getElementById('kpiGrid').innerHTML = kpis.map(k => `
+    <div class="kpi">
+      <div class="lbl"><span>${k.lbl}</span></div>
+      <div class="val ${k.cls}">${k.val}</div>
+      <div class="meta">${k.meta}</div>
+    </div>
+  `).join('');
+
+  renderPeriod();
+  renderCalendar();
+  renderEngines();
+  renderPositions();
+  renderTrades();
+  renderReports();
+}
+
+function drawBarChart(canvasId, rows) {
+  const cv = document.getElementById(canvasId);
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+
+  if (!rows.length) {
+    ctx.fillStyle = '#94a3b8'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('아직 집계된 청산 거래가 없습니다.', W / 2, H / 2);
+    return;
+  }
+  const padL = 54, padR = 14, padT = 18, padB = 34;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const vals = rows.map(r => r.pnl);
+  const maxAbs = Math.max(1, ...vals.map(v => Math.abs(v))) * 1.15;
+  const zeroY = padT + ch / 2;
+
+  ctx.strokeStyle = '#1f2f4d'; ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(padL, zeroY); ctx.lineTo(W - padR, zeroY); ctx.stroke();
+
+  ctx.fillStyle = '#94a3b8'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+  ctx.fillText('+$' + maxAbs.toFixed(0), padL - 6, padT + 8);
+  ctx.fillText('$0', padL - 6, zeroY + 4);
+  ctx.fillText('-$' + maxAbs.toFixed(0), padL - 6, padT + ch);
+
+  const step = cw / rows.length;
+  const bw = Math.max(4, Math.min(34, step * 0.65));
+  rows.forEach((r, i) => {
+    const x = padL + i * step + (step - bw) / 2;
+    const h = (Math.abs(r.pnl) / maxAbs) * (ch / 2);
+    const y = r.pnl >= 0 ? zeroY - h : zeroY;
+    ctx.fillStyle = r.pnl >= 0 ? '#10b981' : '#f43f5e';
+    ctx.fillRect(x, y, bw, Math.max(2, h));
+
+    const labelStep = Math.max(1, Math.ceil(rows.length / 8));
+    if (i % labelStep === 0 || i === rows.length - 1) {
+      ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif'; ctx.textAlign = 'center';
+      ctx.fillText(r.period.slice(-5), x + bw / 2, H - 10);
+    }
+  });
+}
+
+function drawEquityChart(canvasId, rows, initCap) {
+  const cv = document.getElementById(canvasId);
+  const dpr = window.devicePixelRatio || 1;
+  const W = cv.clientWidth, H = cv.clientHeight;
+  cv.width = W * dpr; cv.height = H * dpr;
+  const ctx = cv.getContext('2d');
+  ctx.scale(dpr, dpr);
+  ctx.clearRect(0, 0, W, H);
+
+  if (!rows.length) {
+    ctx.fillStyle = '#94a3b8'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('거래 데이터가 쌓이면 자산 곡선이 표시됩니다.', W / 2, H / 2);
+    return;
+  }
+  const pts = [{period: '시작', equity: initCap}, ...rows];
+  const padL = 56, padR = 16, padT = 18, padB = 34;
+  const cw = W - padL - padR, ch = H - padT - padB;
+  const vals = pts.map(p => p.equity);
+  const mn = Math.min(...vals) * 0.98, mx = Math.max(...vals) * 1.02;
+  const rng = Math.max(1, mx - mn);
+
+  ctx.strokeStyle = '#1f2f4d'; ctx.lineWidth = 1;
+  for (let g = 0; g <= 3; g++) {
+    const gy = padT + (ch / 3) * g;
+    ctx.beginPath(); ctx.moveTo(padL, gy); ctx.lineTo(W - padR, gy); ctx.stroke();
+    const gv = mx - (rng / 3) * g;
+    ctx.fillStyle = '#94a3b8'; ctx.font = '11px sans-serif'; ctx.textAlign = 'right';
+    ctx.fillText('$' + gv.toFixed(0), padL - 6, gy + 4);
+  }
+
+  ctx.beginPath();
+  pts.forEach((p, i) => {
+    const x = padL + (cw * i) / Math.max(1, pts.length - 1);
+    const y = padT + ch - ((p.equity - mn) / rng) * ch;
+    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+  });
+  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.stroke();
+
+  ctx.lineTo(padL + cw, padT + ch);
+  ctx.lineTo(padL, padT + ch);
+  ctx.closePath();
+  const grad = ctx.createLinearGradient(0, padT, 0, padT + ch);
+  grad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
+  grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+  ctx.fillStyle = grad;
+  ctx.fill();
+}
+
+function renderPeriod() {
+  const rows = DATA[PERIOD] || [];
+  const labelMap = {daily: '일별', monthly: '월별', yearly: '연도별'};
+  document.getElementById('barChartTitle').textContent = `${labelMap[PERIOD]} 실현손익 ($ USDT)`;
+  drawBarChart('barCanvas', rows.slice(-45));
+  drawEquityChart('eqCanvas', rows, DATA.summary.initial_capital);
+
+  const tb = document.getElementById('periodTbody');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="10" class="empty-msg">표시할 청산 거래가 아직 없습니다. Ver.27 봇이 포지션을 청산하면 자동으로 집계됩니다.</td></tr>';
+    return;
+  }
+  tb.innerHTML = [...rows].reverse().map(r => `
+    <tr>
+      <td><b>${r.period}</b></td>
+      <td>${r.trades}</td>
+      <td>${r.wins} / ${r.losses}</td>
+      <td>${r.win_rate.toFixed(1)}%</td>
+      <td class="${clsNum(r.pnl)}"><b>${fmtUsd(r.pnl, true)}</b></td>
+      <td class="${clsNum(r.ret_pct)}">${fmtPct(r.ret_pct, true)}</td>
+      <td class="${clsNum(r.cum_pnl)}">${fmtUsd(r.cum_pnl, true)}</td>
+      <td>${fmtUsd(r.equity)}</td>
+      <td class="${r.dd_pct > 15 ? 'neg' : ''}">-${r.dd_pct.toFixed(2)}%</td>
+      <td>${r.pf.toFixed(2)}</td>
+    </tr>
+  `).join('');
+}
+
+function renderCalendar() {
+  document.getElementById('calMonthLabel').textContent = CAL_YM;
+  const dailyMap = {};
+  (DATA.daily || []).forEach(r => dailyMap[r.period] = r);
+  const [y, m] = CAL_YM.split('-').map(Number);
+  const firstDow = new Date(y, m - 1, 1).getDay();
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const dows = ['일', '월', '화', '수', '목', '금', '토'];
+
+  let html = dows.map(d => `<div class="cal-dow">${d}</div>`).join('');
+  for (let i = 0; i < firstDow; i++) html += `<div class="cal-cell empty"></div>`;
+  for (let day = 1; day <= daysInMonth; day++) {
+    const key = `${y}-${String(m).padStart(2,'0')}-${String(day).padStart(2,'0')}`;
+    const rec = dailyMap[key];
+    const cls = rec ? (rec.pnl > 0 ? 'win' : (rec.pnl < 0 ? 'loss' : '')) : '';
+    html += `<div class="cal-cell ${cls}">
+      <div class="cal-day">${day}</div>
+      ${rec ? `<div class="cal-pnl ${clsNum(rec.pnl)}">${fmtUsd(rec.pnl, true)}</div><div class="cal-cnt">${rec.trades}건 · ${rec.win_rate}%</div>` : ''}
+    </div>`;
+  }
+  document.getElementById('calGrid').innerHTML = html;
+}
+
+function renderEngines() {
+  const maxAbs = Math.max(10, ...(DATA.engines || []).map(e => Math.abs(e.pnl)));
+  document.getElementById('engineCards').innerHTML = (DATA.engines || []).map(e => {
+    const pctW = Math.min(100, (Math.abs(e.pnl) / maxAbs) * 100);
+    return `<div style="background:#0f172a;border:1px solid var(--border);border-radius:10px;padding:11px 13px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <div>
+          <span style="display:inline-block;width:9px;height:9px;border-radius:50%;background:${e.color};margin-right:6px;"></span>
+          <b>${e.label}</b> <span style="font-size:11px;color:var(--muted);">(배분 ${e.weight}% · 보유 ${e.active_positions}건)</span>
+        </div>
+        <div class="${clsNum(e.pnl)}" style="font-weight:800;font-size:14px;">${fmtUsd(e.pnl, true)}</div>
+      </div>
+      <div style="display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted);margin-top:5px;">
+        <span>거래 ${e.trades}건 · 승률 ${e.win_rate.toFixed(1)}%</span>
+        <span>평균 ${fmtUsd(e.avg_pnl, true)} · PF ${e.pf.toFixed(2)}</span>
+      </div>
+      <div class="eng-bar-bg"><div class="eng-bar-fill" style="width:${pctW}%;background:${e.pnl >= 0 ? e.color : '#f43f5e'};"></div></div>
+    </div>`;
+  }).join('');
+}
+
+function renderPositions() {
+  const ps = DATA.positions || [];
+  document.getElementById('posSummary').textContent = `총 ${ps.length}개 포지션 보유 중`;
+  const tb = document.getElementById('posTbody');
+  if (!ps.length) {
+    tb.innerHTML = '<tr><td colspan="10" class="empty-msg">현재 보유 중인 포지션이 없습니다.</td></tr>';
+    return;
+  }
+  tb.innerHTML = ps.map(p => {
+    const isT = p.engine === 'TURTLE_6H';
+    const col8 = isT ? `불타기 ${fmtPx(p.next_add_px)}` : `${fmtPx(p.tp1)}${p.tp1_hit ? ' (완료)' : ''}`;
+    const col9 = isT ? `${p.units_count}U / 4U` : fmtPx(p.tp2);
+    return `<tr>
+      <td><b>${p.symbol}</b></td>
+      <td class="left"><span class="badge b-eng">${p.engine_label}</span></td>
+      <td><span class="badge ${p.side==='LONG'?'b-long':'b-short'}">${p.side}</span></td>
+      <td>${fmtPx(p.entry)}</td>
+      <td>${fmtPx(p.mark_price)}</td>
+      <td class="${clsNum(p.unrealized_pnl || 0)}"><b>${p.unrealized_pnl !== null ? fmtUsd(p.unrealized_pnl, true) : '-'}</b></td>
+      <td class="neg">${fmtPx(p.sl)}</td>
+      <td>${col8}</td>
+      <td>${col9}</td>
+      <td>${fmtUsd(p.notional)}</td>
+    </tr>`;
+  }).join('');
+}
+
+function renderTrades() {
+  const ef = document.getElementById('engFilter').value;
+  const sf = (document.getElementById('symFilter').value || '').trim().toUpperCase();
+  const incEntry = document.getElementById('showEntryChk').checked;
+  let rows = incEntry ? (DATA.trades_all || []) : (DATA.trades_closed || []);
+  if (ef !== 'ALL') rows = rows.filter(r => r.engine === ef);
+  if (sf) rows = rows.filter(r => r.symbol.toUpperCase().includes(sf));
+
+  const tb = document.getElementById('tradeTbody');
+  if (!rows.length) {
+    tb.innerHTML = '<tr><td colspan="8" class="empty-msg">조건에 맞는 매매 기록이 없습니다.</td></tr>';
+    return;
+  }
+  tb.innerHTML = rows.slice(0, 200).map(r => `
+    <tr>
+      <td>${r.timestamp}</td>
+      <td class="left"><span class="badge b-eng">${r.engine}</span></td>
+      <td class="left"><b>${r.symbol}</b></td>
+      <td>${r.side}</td>
+      <td>${fmtPx(r.entry_price)}</td>
+      <td>${fmtPx(r.exit_price)}</td>
+      <td class="${clsNum(r.pnl_usd)}"><b>${fmtUsd(r.pnl_usd, true)}</b></td>
+      <td class="left" style="color:var(--muted);">${r.description}</td>
+    </tr>
+  `).join('');
+}
+
+function renderReports() {
+  const reps = DATA.reports || [];
+  document.getElementById('reportBox').textContent =
+    reps.length ? reps.join('\n\n' + '─'.repeat(56) + '\n\n') : '아직 생성된 Gemini AI 일일 복기 리포트가 없습니다.';
+}
+
+window.addEventListener('resize', () => { if (DATA) renderPeriod(); });
+loadData(true);
+setAutoRefresh();
+
+let DEFERRED_PROMPT = null;
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  DEFERRED_PROMPT = e;
+  const btn = document.getElementById('installAppBtn');
+  if (btn) btn.style.display = 'inline-block';
+});
+async function triggerInstallApp() {
+  if (!DEFERRED_PROMPT) return;
+  DEFERRED_PROMPT.prompt();
+  await DEFERRED_PROMPT.userChoice;
+  DEFERRED_PROMPT = null;
+  const btn = document.getElementById('installAppBtn');
+  if (btn) btn.style.display = 'none';
+}
+function switchMobileTab(tab) {
+  document.querySelectorAll('.m-sec').forEach(el => {
+    el.classList.toggle('m-active', el.getAttribute('data-mtab') === tab);
+  });
+  document.querySelectorAll('.m-nav-btn').forEach(el => el.classList.remove('active'));
+  const activeBtn = document.getElementById('mnav-' + tab);
+  if (activeBtn) activeBtn.classList.add('active');
+  window.scrollTo({top: 0, behavior: 'smooth'});
+  if (tab === 'period' && DATA) setTimeout(() => renderPeriod(), 30);
+}
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
