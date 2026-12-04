@@ -432,7 +432,33 @@ function logoutLock() {
   document.getElementById('lockOverlay').style.display = 'flex';
 }
 
+const API_DATA_URL = 'https://api.github.com/repos/kooja222-debug/ver28-dashboard/contents/data.enc.json?ref=main';
 const RAW_DATA_URL = 'https://raw.githubusercontent.com/kooja222-debug/ver28-dashboard/main/data.enc.json';
+
+async function fetchLatestBundle() {
+  const ts = Date.now();
+  // 1순위: GitHub Contents API (CDN 캐시 지연 0초, 커밋 직후 즉시 반영)
+  if (API_DATA_URL && API_DATA_URL.startsWith('https://')) {
+    try {
+      const r0 = await fetch(API_DATA_URL + '&t=' + ts, {
+        cache: 'no-store',
+        headers: {'Accept': 'application/vnd.github.raw+json'}
+      });
+      if (r0.ok) return await r0.json();
+    } catch (_) {}
+  }
+  // 2순위: raw.githubusercontent.com
+  if (RAW_DATA_URL && RAW_DATA_URL.startsWith('https://')) {
+    try {
+      const r1 = await fetch(RAW_DATA_URL + '?t=' + ts, {cache: 'no-store'});
+      if (r1.ok) return await r1.json();
+    } catch (_) {}
+  }
+  // 3순위: GitHub Pages 정적 파일
+  const r2 = await fetch('./data.enc.json?t=' + ts, {cache: 'no-store'});
+  if (!r2.ok) throw new Error('데이터 파일 로딩 실패 (' + r2.status + ')');
+  return await r2.json();
+}
 
 async function loadData(force=false) {
   if (!CURRENT_PW) {
@@ -442,19 +468,7 @@ async function loadData(force=false) {
   const refBtn = document.querySelector('header button.primary');
   if (refBtn && force) { refBtn.disabled = true; refBtn.textContent = '갱신 중...'; }
   try {
-    const ts = Date.now();
-    let res = null;
-    if (RAW_DATA_URL && RAW_DATA_URL.startsWith('https://')) {
-      try {
-        const r1 = await fetch(RAW_DATA_URL + '?t=' + ts, {cache: 'no-store'});
-        if (r1.ok) res = r1;
-      } catch (_) {}
-    }
-    if (!res) {
-      res = await fetch('./data.enc.json?t=' + ts, {cache: 'no-store'});
-    }
-    if (!res.ok) throw new Error('데이터 파일 로딩 실패 (' + res.status + ')');
-    const bundle = await res.json();
+    const bundle = await fetchLatestBundle();
     DATA = await decryptBundle(bundle, CURRENT_PW);
     document.getElementById('lockOverlay').style.display = 'none';
     document.getElementById('lockErr').textContent = '';
