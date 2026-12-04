@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ver27-pwa-v1';
+const CACHE_NAME = 'ver27-pwa-v2';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -15,7 +15,7 @@ self.addEventListener('activate', (e) => {
 
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
-  if (url.pathname.endsWith('data.enc.json')) {
+  if (url.pathname.endsWith('data.enc.json') || url.hostname.includes('api.github.com') || url.hostname.includes('raw.githubusercontent.com')) {
     e.respondWith(fetch(e.request, {cache: 'no-store'}));
     return;
   }
