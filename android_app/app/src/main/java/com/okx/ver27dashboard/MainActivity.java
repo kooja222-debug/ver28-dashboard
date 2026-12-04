@@ -1,0 +1,45 @@
+package com.okx.ver27dashboard;
+
+import android.app.Activity;
+import android.graphics.Color;
+import android.os.Bundle;
+import android.view.Window;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+public class MainActivity extends Activity {
+    private WebView webView;
+    private static final String DASHBOARD_URL = "https://kooja222-debug.github.io/ver28-dashboard/";
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        Window win = getWindow();
+        win.setStatusBarColor(Color.parseColor("#0b1120"));
+        win.setNavigationBarColor(Color.parseColor("#0b1120"));
+
+        webView = new WebView(this);
+        webView.setBackgroundColor(Color.parseColor("#0b1120"));
+        WebSettings ws = webView.getSettings();
+        ws.setJavaScriptEnabled(true);
+        ws.setDomStorageEnabled(true);
+        ws.setDatabaseEnabled(true);
+        ws.setCacheMode(WebSettings.LOAD_DEFAULT);
+        ws.setUseWideViewPort(true);
+        ws.setLoadWithOverviewMode(true);
+
+        webView.setWebViewClient(new WebViewClient());
+        setContentView(webView);
+        webView.loadUrl(DASHBOARD_URL);
+    }
+
+    @Override
+    public void onBackPressed() {
+        if (webView != null && webView.canGoBack()) {
+            webView.goBack();
+        } else {
+            super.onBackPressed();
+        }
+    }
+}
