@@ -6,11 +6,11 @@
 <meta name="theme-color" content="#0b1120">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Ver.27 봇">
+<meta name="apple-mobile-web-app-title" content="OKX 봇">
 <link rel="manifest" href="./manifest.webmanifest">
 <link rel="apple-touch-icon" href="./icon-192.png">
 <link rel="icon" type="image/png" href="./icon-192.png">
-<title>OKX Ver.27 4엔진 영구 투자현황 대시보드</title>
+<title>OKX 4엔진 영구 투자현황 대시보드</title>
 <style>
   :root {
     --bg: #0b1120;
@@ -182,7 +182,7 @@
 <body>
 <div id="lockOverlay">
   <div class="lock-card">
-    <h2>🔒 Ver.27 투자현황 잠금</h2>
+    <h2>🔒 OKX 투자현황 잠금</h2>
     <p>AES-256으로 암호화된 대시보드입니다.<br>설정한 비밀번호를 입력하세요.</p>
     <input type="password" id="pwInput" placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter') unlockDashboard()">
     <label style="display:flex;align-items:center;justify-content:center;gap:6px;font-size:12px;color:var(--muted);margin-bottom:14px;">
@@ -195,7 +195,7 @@
 <div class="wrap">
   <header>
     <div class="title-box">
-      <h1>OKX Ver.27 4엔진 영구 투자현황 대시보드</h1>
+      <h1>OKX 4엔진 영구 투자현황 대시보드</h1>
       <div class="sub" id="subInfo">데이터 불러오는 중...</div>
     </div>
     <div class="controls">
@@ -271,7 +271,15 @@
 
     <section class="card">
       <div class="card-head">
-        <div class="card-title">4엔진별 성과 분석 (15 / 25 / 25 / 35%)</div>
+        <div class="card-title" id="engSectionTitle">4엔진별 성과 분석 (15 / 25 / 25 / 35%)</div>
+      </div>
+      <div id="weightEditorBox" style="display:none !important;" data-pc-only="1" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;padding:9px 10px;background:#0f172a;border:1px solid var(--border);border-radius:8px;font-size:12px;">
+        <span style="color:var(--muted);font-weight:700;">비중(%)</span>
+        <label>1m <input type="number" id="w_SCALP_1M" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
+        <label>15m <input type="number" id="w_BB_15M" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
+        <label>V25 <input type="number" id="w_V25_24H" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
+        <label>터틀 <input type="number" id="w_TURTLE_6H" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
+        <button class="primary" onclick="saveWeights()">비중 저장·앱 반영</button>
       </div>
       <div id="engineCards" style="display:flex;flex-direction:column;gap:10px;"></div>
     </section>
@@ -280,7 +288,7 @@
   <!-- 실시간 보유 포지션 -->
   <section class="card m-sec" data-mtab="pos">
     <div class="card-head">
-      <div class="card-title">현재 보유 포지션 (OKX 실시간 + Ver.27 플랜)</div>
+      <div class="card-title">현재 보유 포지션 (OKX 실시간 + 자동매매 플랜)</div>
       <div style="font-size:12px;color:var(--muted);" id="posSummary"></div>
     </div>
     <div class="table-wrap">
@@ -484,6 +492,27 @@ async function loadData(force=false) {
   }
 }
 
+async function saveWeights() {
+  const keys = ['SCALP_1M', 'BB_15M', 'V25_24H', 'TURTLE_6H'];
+  const weights = {};
+  let sum = 0;
+  for (const k of keys) {
+    const v = parseFloat(document.getElementById('w_' + k).value || '0');
+    if (isNaN(v) || v < 0) return alert('비중은 0 이상의 숫자여야 합니다.');
+    weights[k] = v; sum += v;
+  }
+  if (Math.abs(sum - 100) > 0.1) return alert(`4개 엔진 비중 합계가 100%여야 합니다. (현재: ${sum}%)`);
+  const r = await fetch('/api/config', {
+    method: 'POST',
+    headers: {'Content-Type': 'application/json'},
+    body: JSON.stringify({weights})
+  });
+  const j = await r.json();
+  if (!j.ok) return alert('저장 실패: ' + (j.error || ''));
+  loadData(false);
+  alert('비중이 저장되었습니다! 실행 중인 봇(10초 내)과 스마트폰 앱에 자동 반영됩니다.');
+}
+
 function setAutoRefresh() {
   if (REFRESH_TIMER) clearInterval(REFRESH_TIMER);
   const sec = parseInt(document.getElementById('refreshSel').value || '15', 10);
@@ -656,7 +685,7 @@ function renderPeriod() {
 
   const tb = document.getElementById('periodTbody');
   if (!rows.length) {
-    tb.innerHTML = '<tr><td colspan="10" class="empty-msg">표시할 청산 거래가 아직 없습니다. Ver.27 봇이 포지션을 청산하면 자동으로 집계됩니다.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="10" class="empty-msg">표시할 청산 거래가 아직 없습니다. 자동매매 봇이 포지션을 청산하면 자동으로 집계됩니다.</td></tr>';
     return;
   }
   tb.innerHTML = [...rows].reverse().map(r => `
@@ -699,7 +728,15 @@ function renderCalendar() {
 }
 
 function renderEngines() {
-  const maxAbs = Math.max(10, ...(DATA.engines || []).map(e => Math.abs(e.pnl)));
+  const engs = DATA.engines || [];
+  const wTitle = engs.map(e => e.weight).join(' / ');
+  const tEl = document.getElementById('engSectionTitle');
+  if (tEl && wTitle) tEl.textContent = `4엔진별 성과 분석 (${wTitle}%)`;
+  engs.forEach(e => {
+    const inp = document.getElementById('w_' + e.engine);
+    if (inp && document.activeElement !== inp) inp.value = e.weight;
+  });
+  const maxAbs = Math.max(10, ...engs.map(e => Math.abs(e.pnl)));
   document.getElementById('engineCards').innerHTML = (DATA.engines || []).map(e => {
     const pctW = Math.min(100, (Math.abs(e.pnl) / maxAbs) * 100);
     return `<div style="background:#0f172a;border:1px solid var(--border);border-radius:10px;padding:11px 13px;">
