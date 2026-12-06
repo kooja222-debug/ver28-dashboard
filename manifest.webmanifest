@@ -1,6 +1,6 @@
 {
-  "name": "OKX Ver.27 투자현황",
-  "short_name": "Ver.27 봇",
+  "name": "OKX 4엔진 투자현황",
+  "short_name": "OKX 봇",
   "description": "OKX Ver.27 4엔진 자동매매 일별·월별·연도별 투자현황 대시보드",
   "start_url": "./index.html",
   "scope": "./",
