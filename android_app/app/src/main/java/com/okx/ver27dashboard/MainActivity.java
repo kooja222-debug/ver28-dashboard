@@ -1,7 +1,10 @@
 package com.okx.ver27dashboard;
 
+import android.Manifest;
 import android.app.Activity;
+import android.content.pm.PackageManager;
 import android.graphics.Color;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.Window;
 import android.webkit.WebSettings;
@@ -18,6 +21,14 @@ public class MainActivity extends Activity {
         Window win = getWindow();
         win.setStatusBarColor(Color.parseColor("#0b1120"));
         win.setNavigationBarColor(Color.parseColor("#0b1120"));
+
+        HealthCheckJobService.ensureChannel(this);
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
+            }
+        }
+        HealthCheckJobService.schedule(this);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0b1120"));
