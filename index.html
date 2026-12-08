@@ -225,7 +225,7 @@
     </div>
     <div class="controls">
       <div class="pill"><span class="dot" id="okxDot"></span><span id="okxStatus">OKX 확인 중</span></div>
-      <button id="installAppBtn" onclick="triggerInstallApp()">📲 앱 설치</button>
+      <button onclick="testAppNotification()">🔔 알림테스트</button><button id="installAppBtn" onclick="triggerInstallApp()">📲 앱 설치</button>
       <button onclick="logoutLock()">잠금</button>
       <select id="refreshSel" onchange="setAutoRefresh()">
         <option value="60" selected>60초 자동갱신</option>
@@ -539,6 +539,15 @@ function triggerAppAlert(key, title, detail, level='error') {
   }
 }
 
+function testAppNotification() {
+  playAlertTone();
+  if (window.AndroidBridge && window.AndroidBridge.testAlert) {
+    window.AndroidBridge.testAlert();
+  } else {
+    triggerAppAlert('test_alert', '알림 테스트', '앱 내 경고 배너와 소리가 정상 동작 중입니다. (푸시 알림은 APK 앱에서 동작)', 'warn');
+  }
+}
+
 function dismissAppAlert() {
   const el = document.getElementById('appAlertBanner');
   if (el) el.style.display = 'none';
@@ -558,7 +567,7 @@ function checkDataHealth(bundle, data) {
     const parsed = Date.parse(String(bundle.updated_at).replace(' KST', '+09:00').replace(' ', 'T'));
     if (!isNaN(parsed)) ageSec = Math.floor((Date.now() - parsed) / 1000);
   }
-  if (ageSec >= 660) {
+  if (ageSec >= 420) {
     const mins = Math.floor(ageSec / 60);
     triggerAppAlert(
       'stale_data',
