@@ -567,7 +567,7 @@ function checkDataHealth(bundle, data) {
     const parsed = Date.parse(String(bundle.updated_at).replace(' KST', '+09:00').replace(' ', 'T'));
     if (!isNaN(parsed)) ageSec = Math.floor((Date.now() - parsed) / 1000);
   }
-  if (ageSec >= 420) {
+  if (ageSec >= 780) {
     const mins = Math.floor(ageSec / 60);
     triggerAppAlert(
       'stale_data',
