@@ -32,7 +32,7 @@ public class HealthCheckJobService extends JobService {
     public static final int ALARM_REQ_CODE = 2709;
     public static final String CHANNEL_ID = "okx_health_alert_v2";
     private static final String PREFS_NAME = "okx_health_prefs";
-    private static final long STALE_THRESHOLD_SEC = 420L;       // 11분 이상 미갱신 시 이상 알림
+    private static final long STALE_THRESHOLD_SEC = 780L;       // 11분 이상 미갱신 시 이상 알림
     private static final long REMIND_INTERVAL_MS = 30L * 60L * 1000L; // 지속 장애 시 30분마다 재알림
     private static final long ALARM_INTERVAL_MS = 5L * 60L * 1000L;   // 5분마다 백그라운드 점검
 
