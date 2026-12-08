@@ -146,6 +146,21 @@
   }
   .lock-card button { width: 100%; padding: 11px; font-size: 14px; border-radius: 10px; }
   #lockErr { color: var(--red); font-size: 12px; margin-top: 10px; min-height: 18px; }
+  #appAlertBanner {
+    display: none; position: sticky; top: 0; z-index: 9998;
+    padding: 12px 14px; margin: 0 0 10px 0; border-radius: 10px;
+    background: rgba(127, 29, 29, 0.96); border: 1px solid #f87171; color: #fee2e2;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.45); font-size: 13px; line-height: 1.45;
+    align-items: center; justify-content: space-between; gap: 10px;
+  }
+  #appAlertBanner.warn { background: rgba(120, 53, 15, 0.96); border-color: #fbbf24; color: #fef3c7; }
+  #appAlertBanner .ab-title { font-weight: 700; font-size: 13.5px; margin-bottom: 2px; }
+  #appAlertBanner .ab-detail { font-size: 12px; opacity: 0.92; word-break: keep-all; }
+  #appAlertBanner .ab-btns { display: flex; gap: 6px; flex-shrink: 0; }
+  #appAlertBanner button {
+    padding: 6px 10px; border-radius: 7px; border: 1px solid rgba(255,255,255,0.35);
+    background: rgba(0,0,0,0.28); color: #fff; font-size: 12px; cursor: pointer;
+  }
 
   #installAppBtn { display: none; background: #059669; border-color: #10b981; }
   .mobile-nav { display: none; }
@@ -190,6 +205,16 @@
     </label>
     <button class="primary" onclick="unlockDashboard()">잠금 해제</button>
     <div id="lockErr"></div>
+  </div>
+</div>
+<div id="appAlertBanner" role="alert">
+  <div>
+    <div class="ab-title" id="abTitle"></div>
+    <div class="ab-detail" id="abDetail"></div>
+  </div>
+  <div class="ab-btns">
+    <button onclick="loadData(true)">재시도</button>
+    <button onclick="dismissAppAlert()">닫기</button>
   </div>
 </div>
 <div class="wrap">
@@ -468,6 +493,97 @@ async function fetchLatestBundle() {
   return await r2.json();
 }
 
+let LAST_ALERT_KEY = '';
+let LAST_ALARM_TS = 0;
+
+function playAlertTone() {
+  try {
+    if (navigator.vibrate) navigator.vibrate([250, 120, 250]);
+  } catch (_) {}
+  try {
+    const Ctx = window.AudioContext || window.webkitAudioContext;
+    if (!Ctx) return;
+    const ctx = new Ctx();
+    [880, 660].forEach((freq, idx) => {
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = freq;
+      gain.gain.value = 0.14;
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      const t0 = ctx.currentTime + idx * 0.22;
+      osc.start(t0);
+      osc.stop(t0 + 0.18);
+    });
+  } catch (_) {}
+}
+
+function triggerAppAlert(key, title, detail, level='error') {
+  const el = document.getElementById('appAlertBanner');
+  if (!el) return;
+  el.className = (level === 'warn') ? 'warn' : '';
+  document.getElementById('abTitle').textContent = (level === 'warn' ? '⚠️ ' : '🚨 ') + title;
+  document.getElementById('abDetail').textContent = detail;
+  el.style.display = 'flex';
+  const now = Date.now();
+  if (key !== LAST_ALERT_KEY || (now - LAST_ALARM_TS >= 300000)) {
+    LAST_ALERT_KEY = key;
+    LAST_ALARM_TS = now;
+    playAlertTone();
+  }
+}
+
+function dismissAppAlert() {
+  const el = document.getElementById('appAlertBanner');
+  if (el) el.style.display = 'none';
+}
+
+function clearAppAlert() {
+  LAST_ALERT_KEY = '';
+  dismissAppAlert();
+}
+
+function checkDataHealth(bundle, data) {
+  const nowSec = Math.floor(Date.now() / 1000);
+  let ageSec = 0;
+  if (bundle && bundle.updated_ts) {
+    ageSec = nowSec - Number(bundle.updated_ts);
+  } else if (bundle && bundle.updated_at) {
+    const parsed = Date.parse(String(bundle.updated_at).replace(' KST', '+09:00').replace(' ', 'T'));
+    if (!isNaN(parsed)) ageSec = Math.floor((Date.now() - parsed) / 1000);
+  }
+  if (ageSec >= 660) {
+    const mins = Math.floor(ageSec / 60);
+    triggerAppAlert(
+      'stale_data',
+      'PC 데이터 업로드 지연 (' + mins + '분째 미갱신)',
+      'PC 정전·인터넷 단절 또는 퍼블리셔 중단을 확인해 주세요. (마지막 업로드: ' + (bundle.updated_at || '-') + ')',
+      'error'
+    );
+    return;
+  }
+  if (bundle && bundle.bot_monitored && bundle.bot_alive === false) {
+    triggerAppAlert(
+      'bot_down',
+      '메인 매매 봇 중단 감지',
+      'PC는 켜져 있으나 Ver.31 봇 응답이 멈췄습니다. (마지막 신호: ' + (bundle.bot_last_kst || '-') + ')',
+      'error'
+    );
+    return;
+  }
+  if (data && data.okx_live && data.okx_live.error) {
+    triggerAppAlert(
+      'okx_err',
+      'OKX 실시간 조회 오류',
+      String(data.okx_live.error),
+      'warn'
+    );
+    return;
+  }
+  clearAppAlert();
+}
+
 async function loadData(force=false) {
   if (!CURRENT_PW) {
     document.getElementById('lockOverlay').style.display = 'flex';
@@ -481,14 +597,25 @@ async function loadData(force=false) {
     document.getElementById('lockOverlay').style.display = 'none';
     document.getElementById('lockErr').textContent = '';
     renderAll();
+    checkDataHealth(bundle, DATA);
     if (refBtn && force) {
       refBtn.textContent = '갱신 완료 ✓';
       setTimeout(() => { refBtn.textContent = '지금 새로고침'; refBtn.disabled = false; }, 1200);
     }
   } catch (e) {
+    const msg = e.message || String(e);
     if (refBtn && force) { refBtn.textContent = '지금 새로고침'; refBtn.disabled = false; }
-    document.getElementById('lockOverlay').style.display = 'flex';
-    document.getElementById('lockErr').textContent = e.message || String(e);
+    if (!DATA || msg.includes('비밀번호')) {
+      document.getElementById('lockOverlay').style.display = 'flex';
+      document.getElementById('lockErr').textContent = msg;
+    } else {
+      triggerAppAlert(
+        'fetch_fail',
+        '데이터 수신 실패',
+        '네트워크 또는 GitHub 서버에서 최신 데이터를 받아오지 못했습니다. (' + msg + ')',
+        'error'
+      );
+    }
   }
 }
 
