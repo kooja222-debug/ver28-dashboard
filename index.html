@@ -531,6 +531,11 @@ function triggerAppAlert(key, title, detail, level='error') {
     LAST_ALERT_KEY = key;
     LAST_ALARM_TS = now;
     playAlertTone();
+    try {
+      if (window.AndroidBridge && window.AndroidBridge.notifyAlert) {
+        window.AndroidBridge.notifyAlert((level === 'warn' ? '⚠️ ' : '🚨 ') + title, detail);
+      }
+    } catch (_) {}
   }
 }
 
