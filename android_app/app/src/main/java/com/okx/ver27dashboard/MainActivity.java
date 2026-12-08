@@ -2,11 +2,13 @@ package com.okx.ver27dashboard;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.Window;
+import android.webkit.JavascriptInterface;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
@@ -14,6 +16,16 @@ import android.webkit.WebViewClient;
 public class MainActivity extends Activity {
     private WebView webView;
     private static final String DASHBOARD_URL = "https://kooja222-debug.github.io/ver28-dashboard/";
+
+    public static class AndroidBridge {
+        private final Context ctx;
+        public AndroidBridge(Context ctx) { this.ctx = ctx.getApplicationContext(); }
+
+        @JavascriptInterface
+        public void notifyAlert(String title, String detail) {
+            HealthCheckJobService.pushNotification(ctx, title, detail, 2703);
+        }
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -29,6 +41,7 @@ public class MainActivity extends Activity {
             }
         }
         HealthCheckJobService.schedule(this);
+        HealthCheckJobService.scheduleAlarm(this);
 
         webView = new WebView(this);
         webView.setBackgroundColor(Color.parseColor("#0b1120"));
@@ -40,6 +53,7 @@ public class MainActivity extends Activity {
         ws.setUseWideViewPort(true);
         ws.setLoadWithOverviewMode(true);
 
+        webView.addJavascriptInterface(new AndroidBridge(this), "AndroidBridge");
         webView.setWebViewClient(new WebViewClient());
         setContentView(webView);
         webView.loadUrl(DASHBOARD_URL);
