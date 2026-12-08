@@ -42,7 +42,7 @@ public class MonitorForegroundService extends Service {
                             HealthCheckJobService.checkHealth(getApplicationContext());
                         } catch (Exception ignored) {}
                         try {
-                            Thread.sleep(120000); // 2분마다 PC·봇 상태 백그라운드 체크
+                            Thread.sleep(240000); // 4분마다 PC·봇 상태 백그라운드 체크
                         } catch (InterruptedException e) {
                             break;
                         }
@@ -82,7 +82,7 @@ public class MonitorForegroundService extends Service {
         Notification notif = nb
             .setSmallIcon(android.R.drawable.ic_menu_compass)
             .setContentTitle("OKX 봇 실시간 감시 중")
-            .setContentText("2분마다 PC·인터넷·매매 봇 상태를 확인하고 있습니다.")
+            .setContentText("4분마다 PC·인터넷·매매 봇 상태를 확인하고 있습니다.")
             .setOngoing(true)
             .setContentIntent(pi)
             .build();
