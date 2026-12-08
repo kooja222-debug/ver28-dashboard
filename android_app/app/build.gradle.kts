@@ -10,8 +10,8 @@ android {
         applicationId = "com.okx.ver27dashboard"
         minSdk = 24
         targetSdk = 34
-        versionCode = 4
-        versionName = "2.2"
+        versionCode = 5
+        versionName = "2.3"
     }
 
     buildTypes {
