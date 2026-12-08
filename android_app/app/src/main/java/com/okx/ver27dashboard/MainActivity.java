@@ -25,6 +25,16 @@ public class MainActivity extends Activity {
         public void notifyAlert(String title, String detail) {
             HealthCheckJobService.pushNotification(ctx, title, detail, 2703);
         }
+
+        @JavascriptInterface
+        public void testAlert() {
+            HealthCheckJobService.pushNotification(
+                ctx,
+                "🔔 OKX 알림 테스트 성공",
+                "푸시 알림과 진동이 정상 동작합니다. PC가 꺼지거나 봇이 멈추면 이 방식으로 즉시 알려드립니다.",
+                2704
+            );
+        }
     }
 
     @Override
@@ -40,6 +50,7 @@ public class MainActivity extends Activity {
                 requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1001);
             }
         }
+        MonitorForegroundService.start(this);
         HealthCheckJobService.schedule(this);
         HealthCheckJobService.scheduleAlarm(this);
 
