@@ -54,6 +54,7 @@
     background: var(--card2); color: var(--text); border: 1px solid var(--border);
     border-radius: 8px; padding: 6px 11px; font-size: 12px; outline: none;
   }
+  input[type="date"] { color-scheme: dark; padding: 5px 8px; }
   button { cursor: pointer; font-weight: 600; transition: 0.15s; }
   button:hover { border-color: var(--blue); }
   button.primary { background: #1d4ed8; border-color: #2563eb; }
@@ -340,8 +341,13 @@
   <!-- 매매 일지 -->
   <section class="card m-sec" data-mtab="log">
     <div class="card-head">
-      <div class="card-title">매매 체결 일지</div>
+      <div class="card-title">매매 체결 일지 <span id="tradeFilterSummary" style="font-size:12px;color:var(--muted);margin-left:8px;font-weight:500;"></span></div>
       <div class="controls">
+        <input type="date" id="dateFromFilter" onchange="renderTrades()" title="시작 날짜">
+        <span style="color:var(--muted);font-size:12px;">~</span>
+        <input type="date" id="dateToFilter" onchange="renderTrades()" title="종료 날짜">
+        <button type="button" onclick="setTradeDateToday()" style="padding:5px 9px;font-size:11px;">오늘</button>
+        <button type="button" onclick="clearTradeDateFilter()" style="padding:5px 9px;font-size:11px;">전체</button>
         <select id="engFilter" onchange="renderTrades()">
           <option value="ALL">전체 엔진</option>
           <option value="SCALP_1M">SCALP_1M</option>
@@ -924,13 +930,36 @@ function renderPositions() {
   }).join('');
 }
 
+function setTradeDateToday() {
+  const kstToday = new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+  document.getElementById('dateFromFilter').value = kstToday;
+  document.getElementById('dateToFilter').value = kstToday;
+  renderTrades();
+}
+
+function clearTradeDateFilter() {
+  document.getElementById('dateFromFilter').value = '';
+  document.getElementById('dateToFilter').value = '';
+  renderTrades();
+}
+
 function renderTrades() {
+  const df = (document.getElementById('dateFromFilter')?.value || '').trim();
+  const dt = (document.getElementById('dateToFilter')?.value || '').trim();
   const ef = document.getElementById('engFilter').value;
   const sf = (document.getElementById('symFilter').value || '').trim().toUpperCase();
   const incEntry = document.getElementById('showEntryChk').checked;
   let rows = incEntry ? (DATA.trades_all || []) : (DATA.trades_closed || []);
+  if (df) rows = rows.filter(r => String(r.timestamp || '').slice(0, 10) >= df);
+  if (dt) rows = rows.filter(r => String(r.timestamp || '').slice(0, 10) <= dt);
   if (ef !== 'ALL') rows = rows.filter(r => r.engine === ef);
   if (sf) rows = rows.filter(r => r.symbol.toUpperCase().includes(sf));
+
+  const sumEl = document.getElementById('tradeFilterSummary');
+  if (sumEl) {
+    const sumPnl = rows.reduce((acc, r) => acc + (Number(r.pnl_usd) || 0), 0);
+    sumEl.innerHTML = `${rows.length}건 · <span class="${clsNum(sumPnl)}">${fmtUsd(sumPnl, true)}</span>`;
+  }
 
   const tb = document.getElementById('tradeTbody');
   if (!rows.length) {
