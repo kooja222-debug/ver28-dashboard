@@ -473,6 +473,8 @@ function logoutLock() {
 
 const API_DATA_URL = 'https://api.github.com/repos/kooja222-debug/ver28-dashboard/contents/data.enc.json?ref=main';
 const RAW_DATA_URL = 'https://raw.githubusercontent.com/kooja222-debug/ver28-dashboard/main/data.enc.json';
+const API_REQ_URL = 'https://api.github.com/repos/kooja222-debug/ver28-dashboard/contents/refresh_req.json?ref=main';
+let CURRENT_GH_TOKEN = '';
 
 async function fetchLatestBundle() {
   const ts = Date.now();
@@ -565,6 +567,7 @@ function clearAppAlert() {
 }
 
 function checkDataHealth(bundle, data) {
+  const isOnDemand = !!(bundle && bundle.on_demand_mode);
   const nowSec = Math.floor(Date.now() / 1000);
   let ageSec = 0;
   if (bundle && bundle.updated_ts) {
@@ -573,7 +576,7 @@ function checkDataHealth(bundle, data) {
     const parsed = Date.parse(String(bundle.updated_at).replace(' KST', '+09:00').replace(' ', 'T'));
     if (!isNaN(parsed)) ageSec = Math.floor((Date.now() - parsed) / 1000);
   }
-  if (ageSec >= 780) {
+  if (!isOnDemand && ageSec >= 780) {
     const mins = Math.floor(ageSec / 60);
     triggerAppAlert(
       'stale_data',
@@ -604,16 +607,64 @@ function checkDataHealth(bundle, data) {
   clearAppAlert();
 }
 
+async function triggerPcUpload(reqTs) {
+  const headers = {
+    'Authorization': 'Bearer ' + CURRENT_GH_TOKEN,
+    'Accept': 'application/vnd.github+json',
+    'Content-Type': 'application/json',
+    'X-GitHub-Api-Version': '2022-11-28'
+  };
+  let sha = null;
+  try {
+    const rGet = await fetch(API_REQ_URL + '&t=' + Date.now(), { headers, cache: 'no-store' });
+    if (rGet.ok) {
+      const j = await rGet.json();
+      sha = j.sha || null;
+    }
+  } catch (_) {}
+  const baseUrl = API_REQ_URL.split('?')[0];
+  const branch = (API_REQ_URL.split('ref=')[1] || 'main');
+  const contentB64 = btoa(JSON.stringify({ req_ts: reqTs }));
+  const body = { message: 'On-demand refresh request', content: contentB64, branch };
+  if (sha) body.sha = sha;
+  const rPut = await fetch(baseUrl, { method: 'PUT', headers, body: JSON.stringify(body) });
+  if (!rPut.ok) throw new Error('PC 요청 전송 실패 (' + rPut.status + ')');
+}
+
 async function loadData(force=false) {
   if (!CURRENT_PW) {
     document.getElementById('lockOverlay').style.display = 'flex';
     return;
   }
   const refBtn = document.querySelector('header button.primary');
-  if (refBtn && force) { refBtn.disabled = true; refBtn.textContent = '갱신 중...'; }
+  if (refBtn && force) { refBtn.disabled = true; refBtn.textContent = 'PC 요청 중...'; }
   try {
-    const bundle = await fetchLatestBundle();
+    let bundle = null;
+    if (force && CURRENT_GH_TOKEN && API_REQ_URL && API_REQ_URL.startsWith('https://')) {
+      const reqTs = Date.now();
+      await triggerPcUpload(reqTs);
+      if (refBtn) refBtn.textContent = 'PC 업로드 대기...';
+      const deadline = Date.now() + 38000;
+      while (Date.now() < deadline) {
+        await new Promise(r => setTimeout(r, 2000));
+        try {
+          const cand = await fetchLatestBundle();
+          const ack = Number(cand.ack_req_ts || 0);
+          const upMs = Number(cand.updated_ts || 0) * 1000;
+          if (ack >= reqTs || upMs >= (reqTs - 3000)) {
+            bundle = cand;
+            break;
+          }
+        } catch (_) {}
+      }
+      if (!bundle) {
+        throw new Error('PC가 38초 내에 응답하지 않았습니다 (PC 꺼짐·인터넷 단절 또는 퍼블리셔 중단 확인)');
+      }
+    } else {
+      bundle = await fetchLatestBundle();
+    }
     DATA = await decryptBundle(bundle, CURRENT_PW);
+    if (DATA && DATA._gh_token) CURRENT_GH_TOKEN = String(DATA._gh_token);
     document.getElementById('lockOverlay').style.display = 'none';
     document.getElementById('lockErr').textContent = '';
     renderAll();
