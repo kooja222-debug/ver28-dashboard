@@ -100,7 +100,7 @@
   th { color: var(--muted); font-weight: 600; background: rgba(15,23,42,0.55); position: sticky; top: 0; }
   th:first-child, td:first-child, th.left, td.left { text-align: left; }
   tr:hover td { background: rgba(56, 189, 248, 0.05); }
-  .table-wrap { max-height: 360px; overflow: auto; border-radius: 8px; border: 1px solid var(--border); }
+  .table-wrap { max-height: none; overflow-x: auto; overflow-y: visible; border-radius: 8px; border: 1px solid var(--border); }
 
   .badge {
     display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 700;
@@ -243,11 +243,12 @@
   <!-- 기간별 수익현황 (일별 / 월별 / 연도별) -->
   <section class="card m-sec" data-mtab="period">
     <div class="card-head">
-      <div class="card-title">기간별 수익현황 (일별 · 월별 · 연도별)</div>
+      <div class="card-title">기간별 수익현황 (최근 7일 · 일별 · 월별 · 연도별)</div>
       <div class="tabs">
-        <div class="tab active" id="tab-daily" onclick="switchPeriod('daily')">일별 (Daily)</div>
-        <div class="tab" id="tab-monthly" onclick="switchPeriod('monthly')">월별 (Monthly)</div>
-        <div class="tab" id="tab-yearly" onclick="switchPeriod('yearly')">연도별 (Yearly)</div>
+        <div class="tab" id="tab-daily7" onclick="switchPeriod('daily7')">최근 7일</div>
+        <div class="tab active" id="tab-daily" onclick="switchPeriod('daily')">일별</div>
+        <div class="tab" id="tab-monthly" onclick="switchPeriod('monthly')">월별</div>
+        <div class="tab" id="tab-yearly" onclick="switchPeriod('yearly')">연도별</div>
       </div>
     </div>
     <div class="grid-2">
@@ -668,8 +669,9 @@ function setAutoRefresh() {
 
 function switchPeriod(p) {
   PERIOD = p;
-  ['daily', 'monthly', 'yearly'].forEach(k => {
-    document.getElementById('tab-' + k).classList.toggle('active', k === p);
+  ['daily7', 'daily', 'monthly', 'yearly'].forEach(k => {
+    const el = document.getElementById('tab-' + k);
+    if (el) el.classList.toggle('active', k === p);
   });
   renderPeriod();
 }
@@ -824,18 +826,23 @@ function drawEquityChart(canvasId, rows, initCap) {
 }
 
 function renderPeriod() {
-  const rows = DATA[PERIOD] || [];
-  const labelMap = {daily: '일별', monthly: '월별', yearly: '연도별'};
-  document.getElementById('barChartTitle').textContent = `${labelMap[PERIOD]} 실현손익 ($ USDT)`;
+  const fullDaily = DATA.daily || [];
+  const is7d = PERIOD === 'daily7';
+  const rows = is7d ? fullDaily.slice(-7) : (DATA[PERIOD] || []);
+  const labelMap = {daily7: '최근 7일', daily: '일별', monthly: '월별', yearly: '연도별'};
+  document.getElementById('barChartTitle').textContent = `${labelMap[PERIOD] || '기간별'} 실현손익 ($ USDT)`;
+  const baseEq = is7d && fullDaily.length > 7
+    ? Number(fullDaily[fullDaily.length - 8].equity)
+    : DATA.summary.initial_capital;
   drawBarChart('barCanvas', rows.slice(-45));
-  drawEquityChart('eqCanvas', rows, DATA.summary.initial_capital);
+  drawEquityChart('eqCanvas', rows, baseEq);
 
   const tb = document.getElementById('periodTbody');
   if (!rows.length) {
     tb.innerHTML = '<tr><td colspan="10" class="empty-msg">표시할 청산 거래가 아직 없습니다. 자동매매 봇이 포지션을 청산하면 자동으로 집계됩니다.</td></tr>';
     return;
   }
-  tb.innerHTML = [...rows].reverse().map(r => `
+  tb.innerHTML = rows.map(r => `
     <tr>
       <td><b>${r.period}</b></td>
       <td>${r.trades}</td>
