@@ -356,6 +356,11 @@
           <option value="V25_24H">V25_24H</option>
           <option value="TURTLE_6H">TURTLE_6H</option>
         </select>
+        <select id="posFilter" onchange="renderTrades()">
+          <option value="ALL">전체 포지션</option>
+          <option value="LONG">LONG</option>
+          <option value="SHORT">SHORT</option>
+        </select>
         <input type="text" id="symFilter" placeholder="종목 검색 (예: SOL)" oninput="renderTrades()" style="width:140px;">
         <label style="font-size:12px;color:var(--muted);display:flex;align-items:center;gap:4px;">
           <input type="checkbox" id="showEntryChk" onchange="renderTrades()"> 진입/불타기 로그 포함
@@ -369,6 +374,7 @@
             <th>시간 (KST)</th>
             <th class="left">엔진</th>
             <th class="left">종목</th>
+            <th>포지션</th>
             <th>구분</th>
             <th>진입가</th>
             <th>청산가</th>
@@ -954,12 +960,14 @@ function renderTrades() {
   const df = (document.getElementById('dateFromFilter')?.value || '').trim();
   const dt = (document.getElementById('dateToFilter')?.value || '').trim();
   const ef = document.getElementById('engFilter').value;
+  const pf = (document.getElementById('posFilter')?.value || 'ALL').toUpperCase();
   const sf = (document.getElementById('symFilter').value || '').trim().toUpperCase();
   const incEntry = document.getElementById('showEntryChk').checked;
   let rows = incEntry ? (DATA.trades_all || []) : (DATA.trades_closed || []);
   if (df) rows = rows.filter(r => String(r.timestamp || '').slice(0, 10) >= df);
   if (dt) rows = rows.filter(r => String(r.timestamp || '').slice(0, 10) <= dt);
   if (ef !== 'ALL') rows = rows.filter(r => r.engine === ef);
+  if (pf !== 'ALL') rows = rows.filter(r => String(r.position || '').toUpperCase() === pf);
   if (sf) rows = rows.filter(r => r.symbol.toUpperCase().includes(sf));
 
   const sumEl = document.getElementById('tradeFilterSummary');
@@ -970,7 +978,7 @@ function renderTrades() {
 
   const tb = document.getElementById('tradeTbody');
   if (!rows.length) {
-    tb.innerHTML = '<tr><td colspan="8" class="empty-msg">조건에 맞는 매매 기록이 없습니다.</td></tr>';
+    tb.innerHTML = '<tr><td colspan="9" class="empty-msg">조건에 맞는 매매 기록이 없습니다.</td></tr>';
     return;
   }
   tb.innerHTML = rows.slice(0, 200).map(r => `
@@ -978,6 +986,7 @@ function renderTrades() {
       <td>${r.timestamp}</td>
       <td class="left"><span class="badge b-eng">${r.engine}</span></td>
       <td class="left"><b>${r.symbol}</b></td>
+      <td>${r.position ? `<span class="badge ${r.position==='LONG'?'b-long':'b-short'}">${r.position}</span>` : '<span style="color:var(--muted);">-</span>'}</td>
       <td>${r.side}</td>
       <td>${fmtPx(r.entry_price)}</td>
       <td>${fmtPx(r.exit_price)}</td>
