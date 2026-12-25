@@ -257,7 +257,13 @@
         <div class="chart-box"><canvas id="barCanvas"></canvas></div>
       </div>
       <div>
-        <div style="font-size:12px;color:var(--muted);margin-bottom:6px;">누적 자산 추이 ($ USDT)</div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;font-size:12px;color:var(--muted);margin-bottom:6px;">
+          <span>누적 자산 추이 ($ USDT)</span>
+          <span style="display:flex;gap:12px;font-size:11px;">
+            <span style="color:#38bdf8;">● 실현손익 기준</span>
+            <span style="color:#fbbf24;">● 매일 00시 총자산 기준</span>
+          </span>
+        </div>
         <div class="chart-box"><canvas id="eqCanvas"></canvas></div>
       </div>
     </div>
@@ -783,7 +789,27 @@ function drawBarChart(canvasId, rows) {
   });
 }
 
-function drawEquityChart(canvasId, rows, initCap) {
+function aggregateSnapshots(rawSnaps, periodKey, filterPeriods) {
+  const snaps = rawSnaps || [];
+  if (!snaps.length) return [];
+  if (periodKey === 'daily' || periodKey === 'daily7') {
+    if (periodKey === 'daily7' && filterPeriods && filterPeriods.length) {
+      const minP = filterPeriods[0];
+      const filtered = snaps.filter(s => s.period >= minP);
+      return filtered.length ? filtered : snaps.slice(-7);
+    }
+    return snaps;
+  }
+  const keyLen = periodKey === 'monthly' ? 7 : 4;
+  const byP = {};
+  snaps.forEach(s => {
+    const k = String(s.period || '').slice(0, keyLen);
+    if (k) byP[k] = {period: k, equity: Number(s.equity)};
+  });
+  return Object.keys(byP).sort().map(k => byP[k]);
+}
+
+function drawEquityChart(canvasId, rows, initCap, snapRows) {
   const cv = document.getElementById(canvasId);
   const dpr = window.devicePixelRatio || 1;
   const W = cv.clientWidth, H = cv.clientHeight;
@@ -792,18 +818,48 @@ function drawEquityChart(canvasId, rows, initCap) {
   ctx.scale(dpr, dpr);
   ctx.clearRect(0, 0, W, H);
 
-  if (!rows.length) {
+  const snaps = snapRows || [];
+  if (!rows.length && !snaps.length) {
     ctx.fillStyle = '#94a3b8'; ctx.font = '13px sans-serif'; ctx.textAlign = 'center';
     ctx.fillText('거래 데이터가 쌓이면 자산 곡선이 표시됩니다.', W / 2, H / 2);
     return;
   }
-  const pts = [{period: '시작', equity: initCap}, ...rows];
-  const padL = 56, padR = 16, padT = 18, padB = 34;
+
+  // 실현손익 기준 날짜와 00시 총자산 스냅샷 날짜의 합집합으로 통합 X축 구성
+  const periodSet = new Set();
+  rows.forEach(r => periodSet.add(r.period));
+  snaps.forEach(s => periodSet.add(s.period));
+  const sortedPeriods = Array.from(periodSet).sort();
+
+  const realMap = {};
+  rows.forEach(r => { realMap[r.period] = Number(r.equity); });
+  const snapMap = {};
+  snaps.forEach(s => { snapMap[s.period] = Number(s.equity); });
+
+  const pts = [{period: '시작', realEq: Number(initCap), snapEq: null}];
+  let lastReal = Number(initCap);
+  sortedPeriods.forEach(p => {
+    if (realMap[p] !== undefined) lastReal = realMap[p];
+    pts.push({
+      period: p,
+      realEq: rows.length ? lastReal : null,
+      snapEq: snapMap[p] !== undefined ? snapMap[p] : null
+    });
+  });
+
+  const padL = 56, padR = 18, padT = 22, padB = 34;
   const cw = W - padL - padR, ch = H - padT - padB;
-  const vals = pts.map(p => p.equity);
+  const vals = [];
+  pts.forEach(p => {
+    if (p.realEq !== null && !isNaN(p.realEq)) vals.push(p.realEq);
+    if (p.snapEq !== null && !isNaN(p.snapEq)) vals.push(p.snapEq);
+  });
   const mn = Math.min(...vals) * 0.98, mx = Math.max(...vals) * 1.02;
   const rng = Math.max(1, mx - mn);
+  const xAt = i => padL + (cw * i) / Math.max(1, pts.length - 1);
+  const yAt = v => padT + ch - ((v - mn) / rng) * ch;
 
+  // 가로 그리드 & Y축 라벨
   ctx.strokeStyle = '#1f2f4d'; ctx.lineWidth = 1;
   for (let g = 0; g <= 3; g++) {
     const gy = padT + (ch / 3) * g;
@@ -813,22 +869,64 @@ function drawEquityChart(canvasId, rows, initCap) {
     ctx.fillText('$' + gv.toFixed(0), padL - 6, gy + 4);
   }
 
-  ctx.beginPath();
-  pts.forEach((p, i) => {
-    const x = padL + (cw * i) / Math.max(1, pts.length - 1);
-    const y = padT + ch - ((p.equity - mn) / rng) * ch;
-    if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-  });
-  ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.stroke();
+  // 1) 실현손익 기준 누적 자산 곡선 (#38bdf8)
+  if (rows.length) {
+    ctx.beginPath();
+    pts.forEach((p, i) => {
+      const x = xAt(i), y = yAt(p.realEq);
+      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+    });
+    ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2.4; ctx.stroke();
 
-  ctx.lineTo(padL + cw, padT + ch);
-  ctx.lineTo(padL, padT + ch);
-  ctx.closePath();
-  const grad = ctx.createLinearGradient(0, padT, 0, padT + ch);
-  grad.addColorStop(0, 'rgba(56, 189, 248, 0.28)');
-  grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
-  ctx.fillStyle = grad;
-  ctx.fill();
+    ctx.lineTo(padL + cw, padT + ch);
+    ctx.lineTo(padL, padT + ch);
+    ctx.closePath();
+    const grad = ctx.createLinearGradient(0, padT, 0, padT + ch);
+    grad.addColorStop(0, 'rgba(56, 189, 248, 0.24)');
+    grad.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+    ctx.fillStyle = grad;
+    ctx.fill();
+  }
+
+  // 2) 매일 00시 총자산 기준 누적 자산 곡선 (#fbbf24)
+  const snapPts = [];
+  pts.forEach((p, i) => {
+    if (p.snapEq !== null && !isNaN(p.snapEq)) {
+      snapPts.push({x: xAt(i), y: yAt(p.snapEq), v: p.snapEq, period: p.period});
+    }
+  });
+  if (snapPts.length) {
+    if (snapPts.length >= 2) {
+      ctx.beginPath();
+      snapPts.forEach((sp, idx) => {
+        if (idx === 0) ctx.moveTo(sp.x, sp.y); else ctx.lineTo(sp.x, sp.y);
+      });
+      ctx.strokeStyle = '#fbbf24'; ctx.lineWidth = 2.4; ctx.stroke();
+    }
+    snapPts.forEach((sp, idx) => {
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, snapPts.length <= 20 || idx === snapPts.length - 1 ? 3.5 : 2.2, 0, Math.PI * 2);
+      ctx.fillStyle = '#fbbf24';
+      ctx.fill();
+    });
+    // 최신 00시 총자산 값 라벨
+    const lastSp = snapPts[snapPts.length - 1];
+    ctx.fillStyle = '#fbbf24';
+    ctx.font = 'bold 11px sans-serif';
+    ctx.textAlign = lastSp.x > W - 80 ? 'right' : 'left';
+    const lx = lastSp.x > W - 80 ? lastSp.x - 6 : lastSp.x + 6;
+    const ly = Math.max(padT + 10, lastSp.y - 8);
+    ctx.fillText('00시 $' + lastSp.v.toFixed(1), lx, ly);
+  }
+
+  // X축 날짜 라벨 (시작 / 중간 / 끝)
+  ctx.fillStyle = '#94a3b8'; ctx.font = '10px sans-serif';
+  const labelIdxs = pts.length <= 2 ? [0, pts.length - 1] : [0, Math.floor((pts.length - 1) / 2), pts.length - 1];
+  Array.from(new Set(labelIdxs)).forEach(i => {
+    const lbl = String(pts[i].period).replace(/^\d{4}-/, '');
+    ctx.textAlign = i === 0 ? 'left' : (i === pts.length - 1 ? 'right' : 'center');
+    ctx.fillText(lbl, xAt(i), H - 10);
+  });
 }
 
 function renderPeriod() {
@@ -840,8 +938,9 @@ function renderPeriod() {
   const baseEq = is7d && fullDaily.length > 7
     ? Number(fullDaily[fullDaily.length - 8].equity)
     : DATA.summary.initial_capital;
+  const snapRows = aggregateSnapshots(DATA.daily_snapshots || [], PERIOD, rows.map(r => r.period));
   drawBarChart('barCanvas', rows.slice(-45));
-  drawEquityChart('eqCanvas', rows, baseEq);
+  drawEquityChart('eqCanvas', rows, baseEq, snapRows);
 
   const tb = document.getElementById('periodTbody');
   if (!rows.length) {
