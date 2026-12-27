@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ver27-pwa-v19';
+const CACHE_NAME = 'ver27-pwa-v20';
 const APP_SHELL = ['./', './index.html', './manifest.webmanifest', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', (e) => {
@@ -19,8 +19,9 @@ self.addEventListener('fetch', (e) => {
     e.respondWith(fetch(e.request, {cache: 'no-store'}));
     return;
   }
+  const isHtml = e.request.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('index.html');
   e.respondWith(
-    fetch(e.request).then((res) => {
+    fetch(e.request, isHtml ? {cache: 'no-store'} : undefined).then((res) => {
       const copy = res.clone();
       caches.open(CACHE_NAME).then((c) => c.put(e.request, copy)).catch(() => {});
       return res;
