@@ -325,10 +325,10 @@
       </div>
       <div id="weightEditorBox" style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:12px;padding:9px 10px;background:#0f172a;border:1px solid var(--border);border-radius:8px;font-size:12px;">
         <span style="color:var(--muted);font-weight:700;">비중(%)</span>
-        <label>1m <input type="number" id="w_SCALP_1M" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
-        <label>15m <input type="number" id="w_BB_15M" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
-        <label>4h슈퍼트렌드 <input type="number" id="w_V25_24H" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
-        <label>터틀 <input type="number" id="w_TURTLE_6H" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
+        <label>엔진1 <input type="number" id="w_SCALP_1M" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
+        <label>엔진2 <input type="number" id="w_BB_15M" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
+        <label>엔진3 <input type="number" id="w_V25_24H" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
+        <label>엔진4 <input type="number" id="w_TURTLE_6H" min="0" max="100" step="1" style="width:52px;padding:3px 5px;"></label>
         <button type="button" class="primary" id="saveWeightsBtn" onclick="saveWeightsRemote()">비중 저장·봇 반영</button><button type="button" onclick="toggleGhTokenBox()" style="padding:4px 8px;font-size:11px;">🔑 토큰</button><div id="ghTokenBox" style="display:none;width:100%;margin-top:6px;padding:8px;background:#0b1120;border:1px solid var(--border);border-radius:8px;"><div style="font-size:11px;color:var(--muted);margin-bottom:6px;">GitHub 토큰(PAT) 최초 1회 입력 (이 기기에만 저장됨)</div><div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;"><input type="password" id="ghTokenInput" placeholder="github_pat_... 또는 ghp_..." style="flex:1;min-width:160px;padding:6px 8px;font-size:12px;"><button type="button" class="primary" onclick="saveGhTokenInline()" style="padding:6px 10px;font-size:12px;">저장</button><button type="button" onclick="clearGhTokenInline()" style="padding:6px 8px;font-size:12px;">삭제</button><button type="button" onclick="toggleGhTokenBox(false)" style="padding:6px 8px;font-size:12px;">닫기</button></div></div><div id="wCtrlMsg" style="width:100%;font-size:11px;margin-top:4px;color:var(--muted);"></div>
         <span id="maxPosInfo" style="color:var(--muted);font-size:11px;margin-left:4px;"></span>
       </div>
@@ -577,7 +577,7 @@ async function saveWeightsRemote() {
       'X-GitHub-Api-Version': '2022-11-28'
     };
     let sha = null;
-    const gRes = await fetch(apiUrl + '?ref=' + encodeURIComponent(GH_META.branch), { headers: hdrs });
+    const gRes = await fetch(apiUrl + '?ref=' + encodeURIComponent(GH_META.branch) + '&t=' + Date.now(), { headers: hdrs, cache: 'no-store' });
     if (gRes.ok) {
       const gJson = await gRes.json();
       sha = gJson.sha || null;
@@ -930,7 +930,7 @@ function renderAll() {
   const mpEl = document.getElementById('maxPosInfo');
   if (mpEl && DATA.max_pos) {
     const mp = DATA.max_pos;
-    mpEl.textContent = `· 연동 한도: 1m ${mp.SCALP_1M} / 15m ${mp.BB_15M} / 4h슈퍼트렌드 ${mp.V25_24H} / 터틀 ${mp.TURTLE_6H}U`;
+    mpEl.textContent = `· 연동 한도: 엔진1 ${mp.SCALP_1M} / 엔진2 ${mp.BB_15M} / 엔진3 ${mp.V25_24H} / 엔진4 ${mp.TURTLE_6H}U`;
   }
   const capIn = document.getElementById('initCapInput');
   if (capIn && document.activeElement !== capIn) capIn.value = s.initial_capital;
